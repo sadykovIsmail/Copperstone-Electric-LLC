@@ -171,27 +171,6 @@ export default function SiteContentManager() {
     };
   }, []);
 
-  const handlePublish = () => {
-    saveStoredSiteContent(draft);
-    savePublishedSiteContent(draft)
-      .then(() => {
-        setStatus("Draft published to Supabase. The public site will use the saved version.");
-        setLastSaved(new Date().toLocaleString());
-      })
-      .catch((error) => {
-        alert(`Failed to publish site copy: ${error.message}`);
-        setStatus("Publish failed. The draft is still saved locally.");
-      });
-  };
-
-  const handleResetAll = () => {
-    const defaults = createDefaultSiteContent();
-    setDraft(defaults);
-    clearStoredSiteContent();
-    setStatus("Reset to the default Copperstone site copy.");
-    setLastSaved("");
-  };
-
   const fieldStyle = {
     width: "100%",
     padding: "10px 12px",
@@ -525,6 +504,53 @@ export default function SiteContentManager() {
           </button>
           <div style={{ color: GRAY, fontSize: 13 }}>{status}</div>
         </div>
+        <SectionCard
+          title="Version history"
+          subtitle="Browse past published snapshots and restore"
+          isOpen={false}
+          onToggle={() => {}}
+        >
+          <div style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" onClick={async () => {
+                try {
+                  setStatus("Loading versions...");
+                  const rows = await listSiteContentVersions();
+                  setVersions(rows);
+                  setStatus(`Loaded ${rows.length} versions`);
+                } catch (e) {
+                  alert(`Failed to load versions: ${e.message}`);
+                }
+              }} style={{ background: "#fff", color: DARK, border: `1px solid ${BORDER}`, borderRadius: 999, padding: "10px 14px", cursor: "pointer", fontWeight: 800 }}>Refresh</button>
+            </div>
+            {versions.length === 0 ? (
+              <div style={{ color: GRAY }}>No versions loaded. Click Refresh to load recent snapshots.</div>
+            ) : (
+              versions.map((v) => (
+                <div key={v.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: 8, border: `1px solid ${BORDER}`, borderRadius: 8 }}>
+                  <div style={{ color: DARK }}>
+                    <div style={{ fontWeight: 800 }}>Version {v.id}</div>
+                    <div style={{ color: GRAY, fontSize: 12 }}>{v.note ?? "snapshot"} — {new Date(v.created_at).toLocaleString()}</div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button type="button" onClick={async () => {
+                      if (!confirm("Restore this version to published homepage and admin draft?")) return;
+                      try {
+                        const normalized = await restoreSiteContentVersion(v.id);
+                        setDraft(normalized);
+                        saveStoredSiteContent(normalized);
+                        setStatus("Version restored and applied to draft and published site.");
+                        setLastSaved(new Date().toLocaleString());
+                      } catch (e) {
+                        alert(`Failed to restore version: ${e.message}`);
+                      }
+                    }} style={{ background: C, color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", cursor: "pointer", fontWeight: 800 }}>Restore</button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </SectionCard>
           </>
         ) : (
           <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 18, color: GRAY, fontSize: 13, lineHeight: 1.6 }}>
