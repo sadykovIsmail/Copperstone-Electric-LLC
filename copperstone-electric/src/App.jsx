@@ -19,7 +19,7 @@ import {
   TESTIMONIALS,
 } from "./content/siteContent";
 import { PUBLISH_EVENT, readPublishedSiteContent, savePublishedSiteContent } from "./lib/siteContentApi";
-import { readStoredSiteContentWithFallback } from "./lib/siteContentStorage";
+import { readPreviewSiteContentWithFallback, readStoredSiteContentWithFallback } from "./lib/siteContentStorage";
 import { createDefaultSiteContent } from "./lib/siteContentData";
 import { fetchFeaturedProjects } from "./lib/projects";
 
@@ -150,7 +150,7 @@ function Home() {
 
     const loadSiteContent = async () => {
       if (previewDraftMode) {
-        setSiteDraft(readStoredSiteContentWithFallback(createDefaultSiteContent()));
+        setSiteDraft(readPreviewSiteContentWithFallback(readStoredSiteContentWithFallback(createDefaultSiteContent())));
         return;
       }
 
@@ -168,7 +168,7 @@ function Home() {
   }, [previewDraftMode]);
 
   useEffect(() => {
-    const syncPreviewDraft = () => setSiteDraft(readStoredSiteContentWithFallback(createDefaultSiteContent()));
+    const syncPreviewDraft = () => setSiteDraft(readPreviewSiteContentWithFallback(readStoredSiteContentWithFallback(createDefaultSiteContent())));
     const syncPublishedContent = async () => {
       const publishedContent = await readPublishedSiteContent();
       setSiteDraft(publishedContent);

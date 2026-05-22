@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Eye, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import {
   ABOUT_CONTENT,
@@ -14,8 +14,8 @@ import {
   SOCIAL_LINKS,
   TESTIMONIALS,
 } from "../content/siteContent";
-import { readPublishedSiteContent, savePublishedSiteContent } from "../lib/siteContentApi";
-import { clearStoredSiteContent, readStoredSiteContent, readStoredSiteContentWithFallback, saveStoredSiteContent } from "../lib/siteContentStorage";
+import { deleteSiteContentVersion, listSiteContentVersions, restoreSiteContentVersion, readPublishedSiteContent, savePublishedSiteContent, saveSiteContentVersionSnapshot } from "../lib/siteContentApi";
+import { clearPreviewSiteContent, clearStoredSiteContent, readStoredSiteContent, readStoredSiteContentWithFallback, savePreviewSiteContent, saveStoredSiteContent } from "../lib/siteContentStorage";
 import { createDefaultSiteContent } from "../lib/siteContentData";
 
 const C = "#C87533";
@@ -131,6 +131,8 @@ export default function SiteContentManager() {
   const [showEditor, setShowEditor] = useState(() => !isCompact);
   const [status, setStatus] = useState("Edit a section, preview the live site, then publish when it looks right.");
   const [lastSaved, setLastSaved] = useState("");
+  const [versions, setVersions] = useState([]);
+  const previewPanelRef = useRef(null);
 
   const sectionCount = useMemo(() => Object.keys(createDefaultSiteContent()).length, []);
   const gridCols = (columns) => (isCompact ? "1fr" : columns);
@@ -148,6 +150,69 @@ export default function SiteContentManager() {
   const layoutStyle = isCompact
     ? { display: "grid", gridTemplateColumns: "1fr", gridTemplateAreas: '"preview" "editor"', gap: 22, alignItems: "start" }
     : { display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: 22, alignItems: "start" };
+
+  const loadVersions = async () => {
+    try {
+      setStatus("Loading versions...");
+      const rows = await listSiteContentVersions();
+      setVersions(rows);
+      setStatus(`Loaded ${rows.length} version${rows.length === 1 ? "" : "s"}`);
+    } catch (error) {
+      setStatus(`Failed to load versions: ${error.message}`);
+      alert(`Failed to load versions: ${error.message}`);
+    }
+  };
+
+  const focusPreviewPanel = (message) => {
+    setStatus(message);
+
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        previewPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  };
+
+  const handleRestoreVersion = async (versionId) => {
+    if (!confirm("Restore this version to the published homepage and admin draft?")) return;
+
+    try {
+      await saveSiteContentVersionSnapshot(draft, "snapshot before restore");
+      const normalized = await restoreSiteContentVersion(versionId);
+      setDraft(normalized);
+      saveStoredSiteContent(normalized);
+      clearPreviewSiteContent();
+      setStatus("Version restored and applied to draft and published site.");
+      setLastSaved(new Date().toLocaleString());
+      await loadVersions();
+    } catch (error) {
+      setStatus(`Restore failed: ${error.message}`);
+      alert(`Restore failed: ${error.message}`);
+    }
+  };
+
+  const handlePreviewVersion = (versionContent) => {
+    savePreviewSiteContent(versionContent);
+    focusPreviewPanel("Preview updated to the selected version. The live preview is now at the top of view.");
+  };
+  const handlePreviewCurrentDraft = () => {
+    clearPreviewSiteContent();
+    focusPreviewPanel("Preview updated to the current draft. The live preview is now at the top of view.");
+  };
+
+  const handleDeleteVersion = async (versionId) => {
+    if (!confirm("Delete this saved version? This cannot be undone.")) return;
+
+    try {
+      await deleteSiteContentVersion(versionId);
+      setStatus("Version deleted.");
+      clearPreviewSiteContent();
+      await loadVersions();
+    } catch (error) {
+      setStatus(`Delete failed: ${error.message}`);
+      alert(`Delete failed: ${error.message}`);
+    }
+  };
 
   useEffect(() => {
     setShowEditor(!isCompact);
@@ -170,6 +235,53 @@ export default function SiteContentManager() {
       ignore = true;
     };
   }, []);
+
+  useEffect(() => {
+    let ignore = false;
+
+    const run = async () => {
+      try {
+        const rows = await listSiteContentVersions();
+        if (!ignore) {
+          setVersions(rows);
+        }
+      } catch {
+        if (!ignore) {
+          setVersions([]);
+        }
+      }
+    };
+
+    run();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const handlePublish = () => {
+    saveStoredSiteContent(draft);
+    savePublishedSiteContent(draft)
+      .then((normalized) => {
+        setDraft(normalized);
+        saveStoredSiteContent(normalized);
+        setStatus("Draft published to Supabase. The public site will use the saved version.");
+        setLastSaved(new Date().toLocaleString());
+        window.location.reload();
+      })
+      .catch((error) => {
+        alert(`Failed to publish site copy: ${error.message}`);
+        setStatus("Publish failed. The draft is still saved locally.");
+      });
+  };
+
+  const handleResetAll = () => {
+    const defaults = createDefaultSiteContent();
+    setDraft(defaults);
+    clearStoredSiteContent();
+    setStatus("Reset to the default Copperstone site copy.");
+    setLastSaved("");
+  };
 
   const fieldStyle = {
     width: "100%",
@@ -219,6 +331,7 @@ export default function SiteContentManager() {
             <button type="button" onClick={() => setActiveSection("about")} style={sectionButtonStyle("about")}>About</button>
             <button type="button" onClick={() => setActiveSection("testimonials")} style={sectionButtonStyle("testimonials")}>Testimonials</button>
             <button type="button" onClick={() => setActiveSection("contact")} style={sectionButtonStyle("contact")}>Contact</button>
+            <button type="button" onClick={() => { setActiveSection("history"); setShowEditor(true); }} style={sectionButtonStyle("history")}>History</button>
           </div>
           {isCompact && (
             <button
@@ -241,7 +354,7 @@ export default function SiteContentManager() {
           )}
         </div>
 
-        {(!isCompact || showEditor) ? (
+        {(!isCompact || showEditor || activeSection === "history") ? (
           <>
         <SectionCard
           title="Hero"
@@ -502,49 +615,43 @@ export default function SiteContentManager() {
           <button type="button" onClick={handleResetAll} style={{ background: "white", color: DARK, border: `1px solid ${BORDER}`, borderRadius: 999, padding: "12px 18px", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
             <RotateCcw size={16} /> Reset all
           </button>
+          <button type="button" onClick={handlePreviewCurrentDraft} style={{ background: "white", color: DARK, border: `1px solid ${BORDER}`, borderRadius: 999, padding: "12px 18px", fontWeight: 800, display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+            Preview current draft
+          </button>
           <div style={{ color: GRAY, fontSize: 13 }}>{status}</div>
         </div>
         <SectionCard
           title="Version history"
           subtitle="Browse past published snapshots and restore"
-          isOpen={false}
-          onToggle={() => {}}
+          isOpen={activeSection === "history"}
+          onToggle={() => setActiveSection(activeSection === "history" ? "" : "history")}
+          onAdd={(
+            <button type="button" onClick={loadVersions} style={{ background: "#fff", color: DARK, border: `1px solid ${BORDER}`, borderRadius: 999, padding: "10px 14px", cursor: "pointer", fontWeight: 800 }}>
+              Refresh
+            </button>
+          )}
         >
           <div style={{ display: "grid", gap: 10 }}>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" onClick={async () => {
-                try {
-                  setStatus("Loading versions...");
-                  const rows = await listSiteContentVersions();
-                  setVersions(rows);
-                  setStatus(`Loaded ${rows.length} versions`);
-                } catch (e) {
-                  alert(`Failed to load versions: ${e.message}`);
-                }
-              }} style={{ background: "#fff", color: DARK, border: `1px solid ${BORDER}`, borderRadius: 999, padding: "10px 14px", cursor: "pointer", fontWeight: 800 }}>Refresh</button>
-            </div>
             {versions.length === 0 ? (
-              <div style={{ color: GRAY }}>No versions loaded. Click Refresh to load recent snapshots.</div>
+              <div style={{ color: GRAY }}>No versions loaded yet. Click Refresh to load recent snapshots.</div>
             ) : (
-              versions.map((v) => (
-                <div key={v.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: 8, border: `1px solid ${BORDER}`, borderRadius: 8 }}>
-                  <div style={{ color: DARK }}>
-                    <div style={{ fontWeight: 800 }}>Version {v.id}</div>
-                    <div style={{ color: GRAY, fontSize: 12 }}>{v.note ?? "snapshot"} — {new Date(v.created_at).toLocaleString()}</div>
+              versions.map((version, index) => (
+                <div key={version.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 12, border: `1px solid ${BORDER}`, borderRadius: 10, background: "#faf7f1", flexWrap: "wrap" }}>
+                  <div style={{ color: DARK, minWidth: 0 }}>
+                    <div style={{ fontWeight: 800 }}>Version {index + 1}</div>
+                    <div style={{ color: GRAY, fontSize: 12 }}>Saved ID {version.id}</div>
+                    <div style={{ color: GRAY, fontSize: 12 }}>{version.note ?? "snapshot"} — {new Date(version.created_at).toLocaleString()}</div>
                   </div>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button type="button" onClick={async () => {
-                      if (!confirm("Restore this version to published homepage and admin draft?")) return;
-                      try {
-                        const normalized = await restoreSiteContentVersion(v.id);
-                        setDraft(normalized);
-                        saveStoredSiteContent(normalized);
-                        setStatus("Version restored and applied to draft and published site.");
-                        setLastSaved(new Date().toLocaleString());
-                      } catch (e) {
-                        alert(`Failed to restore version: ${e.message}`);
-                      }
-                    }} style={{ background: C, color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", cursor: "pointer", fontWeight: 800 }}>Restore</button>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" onClick={() => handlePreviewVersion(version.content)} style={{ background: "#fff", color: DARK, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "8px 12px", cursor: "pointer", fontWeight: 800 }}>
+                      Preview
+                    </button>
+                    <button type="button" onClick={() => handleRestoreVersion(version.id)} style={{ background: C, color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", cursor: "pointer", fontWeight: 800 }}>
+                      Restore
+                    </button>
+                    <button type="button" onClick={() => handleDeleteVersion(version.id)} style={{ background: "#fff", color: C, border: `1px solid ${C}`, borderRadius: 8, padding: "8px 12px", cursor: "pointer", fontWeight: 800 }}>
+                      Delete
+                    </button>
                   </div>
                 </div>
               ))
@@ -559,10 +666,13 @@ export default function SiteContentManager() {
         )}
       </div>
 
-      <div style={{ position: isCompact ? "fixed" : "sticky", top: isCompact ? 118 : 18, left: isCompact ? 16 : "auto", right: isCompact ? 16 : "auto", width: isCompact ? "calc(100vw - 32px)" : "auto", zIndex: isCompact ? 20 : 1, display: "flex", flexDirection: "column", gap: 14, minWidth: 0, gridArea: isCompact ? "preview" : "auto" }}>
+      <div ref={previewPanelRef} style={{ position: isCompact ? "fixed" : "sticky", top: isCompact ? 118 : 18, left: isCompact ? 16 : "auto", right: isCompact ? 16 : "auto", width: isCompact ? "calc(100vw - 32px)" : "auto", zIndex: isCompact ? 20 : 1, display: "flex", flexDirection: "column", gap: 14, minWidth: 0, gridArea: isCompact ? "preview" : "auto" }}>
         <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 14, padding: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10, color: C, fontWeight: 900, textTransform: "uppercase", letterSpacing: 1.5, fontSize: 12 }}>
             <Eye size={15} /> Live preview
+          </div>
+          <div style={{ marginBottom: 10, padding: "10px 12px", borderRadius: 10, background: "#f8f1e8", border: `1px solid ${BORDER}`, color: DARK, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
+            {status.includes("Preview updated") ? status : "Press Preview on a version to update this live preview and jump here."}
           </div>
           <iframe
             title="Copperstone homepage preview"
