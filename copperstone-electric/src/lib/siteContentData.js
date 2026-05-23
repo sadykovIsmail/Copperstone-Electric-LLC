@@ -6,11 +6,14 @@ import {
   CONTACT_METHODS,
   HERO_CONTENT,
   NAV_LINKS,
+  PROJECTS_HEADER,
   PROJECTS_NOTE,
   SERVICE_OPTIONS,
   SERVICES,
+  SERVICES_HEADER,
   SOCIAL_LINKS,
   TESTIMONIALS,
+  TESTIMONIALS_HEADER,
 } from "../content/siteContent";
 
 export const SITE_CONTENT_PAGE_ID = "homepage";
@@ -23,9 +26,12 @@ export function createDefaultSiteContent() {
     hero: { ...HERO_CONTENT },
     benefits: [...BENEFITS],
     services: [...SERVICES],
+    servicesHeader: { ...SERVICES_HEADER },
     projectsNote: PROJECTS_NOTE,
+    projectsHeader: { ...PROJECTS_HEADER },
     about: { ...ABOUT_CONTENT, bullets: [...ABOUT_CONTENT.bullets] },
     testimonials: [...TESTIMONIALS],
+    testimonialsHeader: { ...TESTIMONIALS_HEADER },
     contactMethods: [...CONTACT_METHODS],
     contact: { ...CONTACT_CONTENT },
     serviceOptions: [...SERVICE_OPTIONS],
@@ -62,12 +68,24 @@ export function normalizeSiteContent(defaultContent, storedContent) {
     },
     benefits: Array.isArray(storedContent.benefits) ? storedContent.benefits : defaultContent.benefits,
     services: normalizeIconList(defaultContent.services, storedContent.services),
+    servicesHeader: {
+      ...defaultContent.servicesHeader,
+      ...(storedContent.servicesHeader ?? {}),
+    },
+    projectsHeader: {
+      ...defaultContent.projectsHeader,
+      ...(storedContent.projectsHeader ?? {}),
+    },
     about: {
       ...defaultContent.about,
       ...(storedContent.about ?? {}),
       bullets: Array.isArray(storedContent.about?.bullets) ? storedContent.about.bullets : defaultContent.about.bullets,
     },
     testimonials: Array.isArray(storedContent.testimonials) ? storedContent.testimonials : defaultContent.testimonials,
+    testimonialsHeader: {
+      ...defaultContent.testimonialsHeader,
+      ...(storedContent.testimonialsHeader ?? {}),
+    },
     contactMethods: normalizeIconList(defaultContent.contactMethods, storedContent.contactMethods),
     contact: {
       ...defaultContent.contact,

@@ -70,15 +70,16 @@ export default function Admin() {
 
   // If logged in, show the Admin Dashboard
   return (
-    <div style={{ padding: isCompact ? "16px" : "40px", fontFamily: "sans-serif", background: "#D8C39B", minHeight: "100vh", overflowX: "hidden" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: isCompact ? "flex-start" : "center", flexDirection: isCompact ? "column" : "row", gap: 16, background: "white", padding: isCompact ? "16px" : "20px", borderRadius: "8px", boxShadow: "0 4px 6px rgba(0,0,0,0.1)", marginBottom: "30px" }}>
+    <div style={{ padding: isCompact ? "16px" : "40px", fontFamily: "sans-serif", background: "#D8C39B", height: "100vh", overflow: "hidden", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, height: "100%", minHeight: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: isCompact ? "flex-start" : "center", flexDirection: isCompact ? "column" : "row", gap: 16, background: "white", padding: isCompact ? "16px" : "20px", borderRadius: "8px", boxShadow: "0 4px 6px rgba(0,0,0,0.1)", flexShrink: 0 }}>
         <h2 style={{ margin: 0, fontSize: isCompact ? "1.6rem" : "2rem", lineHeight: 1.1 }}>Copperstone Admin Dashboard</h2>
         <button onClick={handleLogout} style={{ padding: "10px 20px", cursor: "pointer", background: "#5F564D", color: "white", border: "none", borderRadius: "6px", alignSelf: isCompact ? "flex-end" : "auto" }}>
           Sign Out
         </button>
       </div>
       
-      <div style={{ background: "white", padding: isCompact ? "16px" : "24px", borderRadius: "8px", boxShadow: "0 4px 6px rgba(0,0,0,0.1)" }}>
+      <div style={{ background: "white", padding: isCompact ? "16px" : "24px", borderRadius: "8px", boxShadow: "0 4px 6px rgba(0,0,0,0.1)", flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", gap: 10, marginBottom: 20, flexWrap: "wrap" }}>
           <button
             type="button"
@@ -112,7 +113,10 @@ export default function Admin() {
           </button>
         </div>
 
-        {activeTab === "projects" ? <ProjectManager /> : <SiteContentManager />}
+        <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+          {activeTab === "projects" ? <ProjectManager /> : <SiteContentManager />}
+        </div>
+      </div>
       </div>
     </div>
   );

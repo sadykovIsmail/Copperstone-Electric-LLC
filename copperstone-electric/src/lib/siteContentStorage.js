@@ -2,6 +2,7 @@ import { normalizeSiteContent } from "./siteContentData";
 
 const STORAGE_KEY = "copperstone-site-content-draft";
 const PREVIEW_STORAGE_KEY = "copperstone-site-content-preview";
+const PREVIEW_CURSOR_STORAGE_KEY = "copperstone-site-content-preview-cursor";
 const CHANGE_EVENT = "copperstone-site-content-change";
 
 export function readStoredSiteContent() {
@@ -62,4 +63,34 @@ export function clearPreviewSiteContent() {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-export { STORAGE_KEY, PREVIEW_STORAGE_KEY, CHANGE_EVENT };
+export function readPreviewCursorState() {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_CURSOR_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePreviewCursorState(nextCursor) {
+  if (typeof window === "undefined") return;
+
+  if (!nextCursor) {
+    window.localStorage.removeItem(PREVIEW_CURSOR_STORAGE_KEY);
+  } else {
+    window.localStorage.setItem(PREVIEW_CURSOR_STORAGE_KEY, JSON.stringify(nextCursor));
+  }
+
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+export function clearPreviewCursorState() {
+  if (typeof window === "undefined") return;
+
+  window.localStorage.removeItem(PREVIEW_CURSOR_STORAGE_KEY);
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+export { STORAGE_KEY, PREVIEW_STORAGE_KEY, PREVIEW_CURSOR_STORAGE_KEY, CHANGE_EVENT };

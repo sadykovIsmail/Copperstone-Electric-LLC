@@ -19,7 +19,7 @@ import {
   TESTIMONIALS,
 } from "./content/siteContent";
 import { PUBLISH_EVENT, readPublishedSiteContent, savePublishedSiteContent } from "./lib/siteContentApi";
-import { readPreviewSiteContentWithFallback, readStoredSiteContentWithFallback } from "./lib/siteContentStorage";
+import { readPreviewCursorState, readPreviewSiteContentWithFallback, readStoredSiteContentWithFallback } from "./lib/siteContentStorage";
 import { createDefaultSiteContent } from "./lib/siteContentData";
 import { fetchFeaturedProjects } from "./lib/projects";
 
@@ -92,6 +92,98 @@ function WipeLeft({ children, style = {} }) {
   );
 }
 
+function renderTextWithCursor(text, fieldId, cursorState) {
+  const value = text ?? "";
+
+  return renderTextAtIndex(
+    value,
+    cursorState && cursorState.fieldPath === fieldId && typeof cursorState.position === "number"
+      ? cursorState.position
+      : null,
+    fieldId,
+  );
+}
+
+function notifyPreviewFieldSelection(fieldId) {
+  if (typeof window === "undefined" || !fieldId) return;
+
+  try {
+    window.parent?.postMessage({ type: "copperstone-preview-field-click", fieldPath: fieldId }, window.location.origin);
+  } catch {
+    window.parent?.postMessage({ type: "copperstone-preview-field-click", fieldPath: fieldId }, "*");
+  }
+}
+
+function renderTextAtIndex(text, cursorIndex, fieldId = null) {
+  const value = text ?? "";
+  const boundedIndex = cursorIndex === null ? null : Math.max(0, Math.min(cursorIndex, value.length));
+  return (
+    <span
+      data-preview-field={fieldId ?? undefined}
+      data-preview-cursor="true"
+      role={fieldId ? "button" : undefined}
+      tabIndex={fieldId ? 0 : undefined}
+      onClick={(event) => {
+        if (!fieldId || typeof window === "undefined") return;
+        event.preventDefault();
+        event.stopPropagation();
+        notifyPreviewFieldSelection(fieldId);
+      }}
+      onKeyDown={(event) => {
+        if (!fieldId || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        notifyPreviewFieldSelection(fieldId);
+      }}
+      style={{ display: "inline-block", position: "relative", cursor: fieldId ? "pointer" : "inherit" }}
+    >
+      {boundedIndex === null ? (
+        value
+      ) : (
+        <>
+          {value.slice(0, boundedIndex)}
+          <span
+            aria-hidden="true"
+            style={{
+              display: "inline-block",
+              width: 0,
+              height: "1.15em",
+              marginLeft: 2,
+              marginRight: 2,
+              borderLeft: `5px solid ${C}`,
+              borderRadius: 999,
+              transform: "translateY(0.1em)",
+              animation: "cursorBlink 1s steps(2, start) infinite",
+              verticalAlign: "text-bottom",
+              boxShadow: `0 0 0 1px rgba(255,255,255,0.35)`,
+            }}
+          />
+          {value.slice(boundedIndex)}
+        </>
+      )}
+    </span>
+  );
+}
+
+function getListCursorLocation(items, fieldId, cursorState) {
+  if (!cursorState || cursorState.fieldPath !== fieldId) return null;
+
+  const joinedLength = items.reduce((total, item) => total + item.length, 0) + Math.max(0, items.length - 1);
+  const cursorIndex = Math.max(0, Math.min(typeof cursorState.position === "number" ? cursorState.position : 0, joinedLength));
+
+  let offset = 0;
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index] ?? "";
+    const end = offset + item.length;
+    if (cursorIndex <= end || index === items.length - 1) {
+      return { itemIndex: index, localIndex: Math.max(0, Math.min(cursorIndex - offset, item.length)) };
+    }
+    offset = end + 1;
+  }
+
+  return null;
+}
+
 // â”€â”€ App â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function Home() {
   const [menuOpen, setMenuOpen]   = useState(false);
@@ -100,6 +192,7 @@ function Home() {
   const previewDraftMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("previewDraft") === "1";
   const previewSection = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("previewSection") : null;
   const [siteDraft, setSiteDraft]  = useState(() => createDefaultSiteContent());
+  const [previewCursor, setPreviewCursor] = useState(() => (previewDraftMode ? readPreviewCursorState() : null));
   const [formData, setFormData]   = useState({ name: "", email: "", phone: "", service: "", message: "" });
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors]       = useState({});
@@ -113,8 +206,11 @@ function Home() {
   const businessInfo = siteDraft.businessInfo;
   const benefits = siteDraft.benefits;
   const services = siteDraft.services;
+  const servicesHeader = siteDraft.servicesHeader ?? { eyebrow: "What We Do", heading: "Our Specialized Services", learnMoreLabel: "Learn More" };
   const projectsNote = siteDraft.projectsNote;
+  const projectsHeader = siteDraft.projectsHeader ?? { eyebrow: "Our Work", heading: "Recent Projects", subheading: "Selected commercial projects across Texas. More available upon request.", ctaLabel: "Start Your Project" };
   const testimonials = siteDraft.testimonials;
+  const testimonialsHeader = siteDraft.testimonialsHeader ?? { eyebrow: "Client Testimonials", heading: "Trusted by Contractors & Property Managers", ratingLabel: "5.0 - 80+ Google Reviews" };
   const contactMethods = siteDraft.contactMethods;
   const serviceOptions = siteDraft.serviceOptions;
 
@@ -151,12 +247,14 @@ function Home() {
     const loadSiteContent = async () => {
       if (previewDraftMode) {
         setSiteDraft(readPreviewSiteContentWithFallback(readStoredSiteContentWithFallback(createDefaultSiteContent())));
+        setPreviewCursor(readPreviewCursorState());
         return;
       }
 
       const publishedContent = await readPublishedSiteContent();
       if (!ignore) {
         setSiteDraft(publishedContent);
+        setPreviewCursor(null);
       }
     };
 
@@ -169,6 +267,7 @@ function Home() {
 
   useEffect(() => {
     const syncPreviewDraft = () => setSiteDraft(readPreviewSiteContentWithFallback(readStoredSiteContentWithFallback(createDefaultSiteContent())));
+    const syncPreviewCursor = () => setPreviewCursor(readPreviewCursorState());
     const syncPublishedContent = async () => {
       const publishedContent = await readPublishedSiteContent();
       setSiteDraft(publishedContent);
@@ -176,14 +275,18 @@ function Home() {
 
     if (previewDraftMode) {
       window.addEventListener("storage", syncPreviewDraft);
+      window.addEventListener("storage", syncPreviewCursor);
       window.addEventListener("copperstone-site-content-change", syncPreviewDraft);
+      window.addEventListener("copperstone-site-content-change", syncPreviewCursor);
     } else {
       window.addEventListener(PUBLISH_EVENT, syncPublishedContent);
     }
 
     return () => {
       window.removeEventListener("storage", syncPreviewDraft);
+      window.removeEventListener("storage", syncPreviewCursor);
       window.removeEventListener("copperstone-site-content-change", syncPreviewDraft);
+      window.removeEventListener("copperstone-site-content-change", syncPreviewCursor);
       window.removeEventListener(PUBLISH_EVENT, syncPublishedContent);
     };
   }, [previewDraftMode]);
@@ -201,6 +304,23 @@ function Home() {
     const animationFrame = window.requestAnimationFrame(scrollToSection);
     return () => window.cancelAnimationFrame(animationFrame);
   }, [previewDraftMode, previewSection]);
+
+  useEffect(() => {
+    if (!previewDraftMode) return;
+
+    const scrollToCursorTarget = () => {
+      const fieldPath = previewCursor?.fieldPath;
+      if (!fieldPath) return;
+
+      const target = document.querySelector(`[data-preview-field="${fieldPath.replace(/"/g, '\\"')}"]`);
+      if (target) {
+        target.scrollIntoView({ block: "center", behavior: "auto" });
+      }
+    };
+
+    const animationFrame = window.requestAnimationFrame(scrollToCursorTarget);
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [previewDraftMode, previewCursor?.fieldPath, previewCursor?.position]);
 
   const formatPhone = (val) => {
     const d = val.replace(/\D/g, "").slice(0, 10);
@@ -239,9 +359,10 @@ function Home() {
     });
   };
 
+  const navCursor = getListCursorLocation(navLinks, "lists.navLinks", previewCursor);
+
   return (
     <div style={{ fontFamily: "'Libre Baskerville', 'Times New Roman', serif", background: BG, color: DARK, minHeight: "100vh" }}>
-
       {/* â”€â”€ NAV â”€â”€ */}
       <nav style={{
         position: "fixed", top: 0, width: "100%", zIndex: 50,
@@ -254,17 +375,22 @@ function Home() {
           <a href="#" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
             <img src={`${BASE}favicon.svg`} alt="" width="34" height="34" />
             <div style={{ lineHeight: 1.15 }}>
-              <div style={{ color: scrolled ? DARK : "#fff", fontWeight: 800, fontSize: 14, letterSpacing: 1.5, transition: "color 0.3s" }}>{businessInfo.brandPrimary}</div>
-              <div style={{ color: C, fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>{businessInfo.brandSecondary}</div>
+              <div style={{ color: scrolled ? DARK : "#fff", fontWeight: 800, fontSize: 14, letterSpacing: 1.5, transition: "color 0.3s" }}>{renderTextWithCursor(businessInfo.brandPrimary, "business:Brand primary", previewCursor)}</div>
+              <div style={{ color: C, fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>{renderTextWithCursor(businessInfo.brandSecondary, "business:Brand secondary", previewCursor)}</div>
             </div>
           </a>
           <div style={{ display: "flex", alignItems: "center", gap: 36 }} className="desktop-nav">
-            {navLinks.map(l => (
-              <a key={l} href={`#${l.toLowerCase()}`}
-                style={{ color: scrolled ? GRAY : "rgba(255,255,255,0.85)", fontSize: 16, fontWeight: 500, textDecoration: "none", transition: "color 0.3s" }}
-                onMouseEnter={e => e.target.style.color = scrolled ? DARK : "#fff"}
-                onMouseLeave={e => e.target.style.color = scrolled ? GRAY : "rgba(255,255,255,0.85)"}>{l}</a>
-            ))}
+            {navLinks.map((l, i) => {
+              const cursorHere = navCursor?.itemIndex === i;
+              return (
+                <a key={l} href={`#${l.toLowerCase()}`}
+                  style={{ color: scrolled ? GRAY : "rgba(255,255,255,0.85)", fontSize: 16, fontWeight: 500, textDecoration: "none", transition: "color 0.3s" }}
+                  onMouseEnter={e => e.target.style.color = scrolled ? DARK : "#fff"}
+                  onMouseLeave={e => e.target.style.color = scrolled ? GRAY : "rgba(255,255,255,0.85)"}>
+                  {cursorHere ? renderTextAtIndex(l, navCursor?.localIndex ?? 0, "lists.navLinks") : renderTextAtIndex(l, null, "lists.navLinks")}
+                </a>
+              );
+            })}
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <a href={socialLinks.facebook} target="_blank" rel="noopener noreferrer"
                 style={{ width: 30, height: 30, borderRadius: "50%", background: "#1877F2", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", textDecoration: "none", transition: "background 0.2s, transform 0.2s" }}
@@ -279,7 +405,7 @@ function Home() {
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
               </a>
             </div>
-            <a href="#contact" style={{ background: C, color: "#fff", padding: "9px 22px", borderRadius: 6, fontSize: 14, fontWeight: 700, textDecoration: "none" }}>Get a Quote</a>
+            <a href="#contact" style={{ background: C, color: "#fff", padding: "9px 22px", borderRadius: 6, fontSize: 14, fontWeight: 700, textDecoration: "none" }}>{renderTextWithCursor(businessInfo.headerCtaLabel ?? "Get a Quote", "business:Header CTA label", previewCursor)}</a>
           </div>
           <button onClick={() => setMenuOpen(!menuOpen)} style={{ background: "none", border: "none", color: scrolled ? DARK : "#fff", cursor: "pointer" }} className="mobile-menu-btn">
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -287,12 +413,12 @@ function Home() {
         </div>
         {menuOpen && (
           <div style={{ background: "#fff", borderTop: `1px solid ${BORDER}`, padding: "16px 32px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
-            {navLinks.map(l => (
+            {navLinks.map((l, i) => (
               <a key={l} href={`#${l.toLowerCase()}`} onClick={() => setMenuOpen(false)}
-                style={{ color: DARK, fontSize: 17, fontWeight: 500, textDecoration: "none" }}>{l}</a>
+                style={{ color: DARK, fontSize: 17, fontWeight: 500, textDecoration: "none" }}>{navCursor?.itemIndex === i ? renderTextAtIndex(l, navCursor?.localIndex ?? 0, "lists.navLinks") : renderTextAtIndex(l, null, "lists.navLinks")}</a>
             ))}
             <a href="#contact" onClick={() => setMenuOpen(false)}
-              style={{ background: C, color: "#fff", padding: "12px 0", borderRadius: 6, fontSize: 16, fontWeight: 700, textDecoration: "none", textAlign: "center", marginTop: 6 }}>Get a Quote</a>
+              style={{ background: C, color: "#fff", padding: "12px 0", borderRadius: 6, fontSize: 16, fontWeight: 700, textDecoration: "none", textAlign: "center", marginTop: 6 }}>{renderTextWithCursor(businessInfo.headerCtaLabel ?? "Get a Quote", "business:Header CTA label", previewCursor)}</a>
           </div>
         )}
       </nav>
@@ -310,27 +436,27 @@ function Home() {
           <FadeIn delay={100}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 28 }}>
               <div style={{ width: 40, height: 1, background: C }} />
-              <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{heroContent.eyebrow}</span>
+              <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{renderTextWithCursor(heroContent.eyebrow, "hero:Eyebrow", previewCursor)}</span>
             </div>
           </FadeIn>
           <FadeIn delay={220}>
             <h1 style={{ fontSize: "clamp(2.6rem,6vw,4.8rem)", fontWeight: 900, lineHeight: 1.05, color: "#fff", margin: "0 0 32px", maxWidth: 620 }}>
-              {heroContent.titleLineOne}<br />
-              <span style={{ color: C }}>{heroContent.titleAccent}</span>
+              {renderTextWithCursor(heroContent.titleLineOne, "hero:Title line one", previewCursor)}<br />
+              <span style={{ color: C }}>{renderTextWithCursor(heroContent.titleAccent, "hero:Title accent", previewCursor)}</span>
             </h1>
           </FadeIn>
           <FadeIn delay={280}>
             <p style={{ color: "rgba(255,255,255,0.84)", fontSize: 15, lineHeight: 1.8, maxWidth: 680, margin: "0 0 28px", fontWeight: 600 }}>
-              {heroContent.body}
+              {renderTextWithCursor(heroContent.body, "hero:Hero body", previewCursor)}
             </p>
           </FadeIn>
           <FadeIn delay={320}>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <a href="#contact" style={{ background: C, color: "#fff", padding: "16px 28px", borderRadius: 6, fontWeight: 800, fontSize: 15, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 9, boxShadow: `0 4px 20px ${C}55` }}>
-                {heroContent.primaryCta} <ArrowRight size={14} />
+                {renderTextWithCursor(heroContent.primaryCta, "hero:Primary CTA", previewCursor)} <ArrowRight size={14} />
               </a>
               <a href={businessInfo.phoneHref} style={{ border: "1px solid rgba(255,255,255,0.25)", color: "#fff", padding: "14px 22px", borderRadius: 6, fontWeight: 600, fontSize: 14, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <Phone size={13} /> {heroContent.secondaryCta}
+                <Phone size={13} /> {renderTextWithCursor(heroContent.secondaryCta, "hero:Secondary CTA", previewCursor)}
               </a>
             </div>
           </FadeIn>
@@ -343,8 +469,8 @@ function Home() {
           {benefits.map(({ title, desc }, i) => (
             <FadeIn key={title} delay={i * 100}>
               <div style={{ width: 40, height: 2, background: C, marginBottom: 20 }} />
-              <h3 style={{ color: DARK, fontWeight: 800, fontSize: 17, marginBottom: 10 }}>{title}</h3>
-              <p style={{ color: GRAY, fontSize: 16, lineHeight: 1.75, margin: 0 }}>{desc}</p>
+              <h3 style={{ color: DARK, fontWeight: 800, fontSize: 17, marginBottom: 10 }}>{renderTextWithCursor(title, `benefits[${i}].title`, previewCursor)}</h3>
+              <p style={{ color: GRAY, fontSize: 16, lineHeight: 1.75, margin: 0 }}>{renderTextWithCursor(desc, `benefits[${i}].desc`, previewCursor)}</p>
             </FadeIn>
           ))}
         </div>
@@ -357,16 +483,16 @@ function Home() {
             <div style={{ textAlign: "center", marginBottom: 56 }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
                 <div style={{ width: 36, height: 1, background: C }} />
-                <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>What We Do</span>
+                <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{renderTextWithCursor(servicesHeader.eyebrow, "servicesHeader:Eyebrow", previewCursor)}</span>
                 <div style={{ width: 36, height: 1, background: C }} />
               </div>
-              <h2 style={{ fontSize: "clamp(1.8rem,3.5vw,2.8rem)", fontWeight: 900, marginBottom: 0 }}>Our Specialized Services</h2>
+              <h2 style={{ fontSize: "clamp(1.8rem,3.5vw,2.8rem)", fontWeight: 900, marginBottom: 0 }}>{renderTextWithCursor(servicesHeader.heading, "servicesHeader:Heading", previewCursor)}</h2>
             </div>
           </FadeIn>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 24 }} className="services-grid">
             {services.map((s, i) => (
               <FadeIn key={s.title} delay={i * 130}>
-                <ServiceCard {...s} />
+                <ServiceCard {...s} serviceIndex={i} previewCursor={previewCursor} learnMoreLabel={servicesHeader.learnMoreLabel} />
               </FadeIn>
             ))}
           </div>
@@ -381,15 +507,15 @@ function Home() {
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
                   <div style={{ width: 36, height: 1, background: C }} />
-                  <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>Our Work</span>
+                  <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{renderTextWithCursor(projectsHeader.eyebrow, "projectsHeader:Eyebrow", previewCursor)}</span>
                 </div>
-                <h2 style={{ fontSize: "clamp(1.8rem,3.5vw,2.4rem)", fontWeight: 900, color: "#fff", margin: 0 }}>Recent Projects</h2>
+                <h2 style={{ fontSize: "clamp(1.8rem,3.5vw,2.4rem)", fontWeight: 900, color: "#fff", margin: 0 }}>{renderTextWithCursor(projectsHeader.heading, "projectsHeader:Heading", previewCursor)}</h2>
                 <p style={{ color: "rgba(255,255,255,0.84)", fontSize: 14, marginTop: 10, marginBottom: 0, fontWeight: 600 }}>
-                  Selected commercial projects across Texas. More available upon request.
+                  {renderTextWithCursor(projectsHeader.subheading, "projectsHeader:Subheading", previewCursor)}
                 </p>
               </div>
               <a href="#contact" style={{ display: "inline-flex", alignItems: "center", gap: 7, color: C, fontSize: 14, fontWeight: 700, textDecoration: "none", letterSpacing: 0.3 }}>
-                Start Your Project <ArrowRight size={13} />
+                {renderTextWithCursor(projectsHeader.ctaLabel, "projectsHeader:CTA label", previewCursor)} <ArrowRight size={13} />
               </a>
             </div>
           </FadeIn>
@@ -415,7 +541,7 @@ function Home() {
           </div>
           <FadeIn delay={200}>
             <p style={{ color: "#4b4540", fontSize: 14, textAlign: "center", marginTop: 32 }}>
-              {projectsNote}
+              {renderTextWithCursor(projectsNote, "projectsHeader:Projects note", previewCursor)}
             </p>
           </FadeIn>
         </div>
@@ -435,28 +561,32 @@ function Home() {
           <FadeIn direction="right" style={{ padding: "80px 64px", display: "flex", flexDirection: "column", justifyContent: "center" }} className="about-text">
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
               <div style={{ width: 36, height: 1, background: C }} />
-              <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{aboutContent.eyebrow}</span>
+                <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{renderTextWithCursor(aboutContent.eyebrow, "about:Eyebrow", previewCursor)}</span>
             </div>
             <h2 style={{ fontSize: "clamp(1.8rem,3vw,2.6rem)", fontWeight: 900, color: DARK, lineHeight: 1.15, marginBottom: 24 }}>
-              {aboutContent.titleLineOne}<br />
-              <span style={{ color: C }}>{aboutContent.titleAccent}</span>
+              {renderTextWithCursor(aboutContent.titleLineOne, "about:Title line one", previewCursor)}<br />
+              <span style={{ color: C }}>{renderTextWithCursor(aboutContent.titleAccent, "about:Title accent", previewCursor)}</span>
             </h2>
             <p style={{ color: GRAY, fontSize: 15, lineHeight: 1.85, marginBottom: 36 }}>
-              {aboutContent.body}
+              {renderTextWithCursor(aboutContent.body, "about:About body", previewCursor)}
             </p>
             <p style={{ color: DARK, fontSize: 14, lineHeight: 1.7, fontWeight: 700, marginBottom: 24 }}>
-              {aboutContent.emphasis}
+              {renderTextWithCursor(aboutContent.emphasis, "about:Emphasis", previewCursor)}
             </p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 36 }}>
-              {aboutContent.bullets.map(b => (
+              {aboutContent.bullets.map((b, i) => {
+                const bulletCursor = getListCursorLocation(aboutContent.bullets, "about:Bullets", previewCursor);
+                const cursorHere = bulletCursor?.itemIndex === i;
+                return (
                 <div key={b} style={{ display: "flex", alignItems: "center", gap: 8, color: GRAY, fontSize: 15 }}>
                   <div style={{ width: 5, height: 5, borderRadius: "50%", background: C, flexShrink: 0 }} />
-                  {b}
+                  {cursorHere ? renderTextAtIndex(b, bulletCursor?.localIndex ?? 0, "about:Bullets") : b}
                 </div>
-              ))}
+                );
+              })}
             </div>
             <a href="#contact" style={{ display: "inline-flex", alignItems: "center", gap: 8, background: C, color: "#fff", padding: "13px 26px", borderRadius: 6, fontWeight: 700, fontSize: 14, textDecoration: "none", alignSelf: "flex-start" }}>
-              {aboutContent.cta} <ArrowRight size={14} />
+              {renderTextWithCursor(aboutContent.cta, "about:CTA label", previewCursor)} <ArrowRight size={14} />
             </a>
           </FadeIn>
         </div>
@@ -471,20 +601,20 @@ function Home() {
             <div style={{ textAlign: "center", marginBottom: 56 }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
                 <div style={{ width: 36, height: 1, background: C }} />
-                <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>Client Testimonials</span>
+                <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{renderTextWithCursor(testimonialsHeader.eyebrow, "testimonialsHeader:Eyebrow", previewCursor)}</span>
                 <div style={{ width: 36, height: 1, background: C }} />
               </div>
-              <h2 style={{ fontSize: "clamp(1.8rem,3.5vw,2.4rem)", fontWeight: 900, marginBottom: 12, color: "#fff" }}>Trusted by Contractors & Property Managers</h2>
+              <h2 style={{ fontSize: "clamp(1.8rem,3.5vw,2.4rem)", fontWeight: 900, marginBottom: 12, color: "#fff" }}>{renderTextWithCursor(testimonialsHeader.heading, "testimonialsHeader:Heading", previewCursor)}</h2>
               <div style={{ display: "flex", justifyContent: "center", gap: 3, marginTop: 8 }}>
                 {[...Array(5)].map((_, i) => <Star key={i} size={16} fill={C} color={C} />)}
               </div>
-              <p style={{ color: "rgba(255,255,255,0.78)", fontSize: 14, marginTop: 8, fontWeight: 600 }}>5.0 - 80+ Google Reviews</p>
+              <p style={{ color: "rgba(255,255,255,0.78)", fontSize: 14, marginTop: 8, fontWeight: 600 }}>{renderTextWithCursor(testimonialsHeader.ratingLabel, "testimonialsHeader:Rating label", previewCursor)}</p>
             </div>
           </FadeIn>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 24 }} className="services-grid">
             {testimonials.map((t, i) => (
               <FadeIn key={t.name} delay={i * 130}>
-                <TestimonialCard {...t} />
+                <TestimonialCard {...t} testimonialIndex={i} previewCursor={previewCursor} />
               </FadeIn>
             ))}
           </div>
@@ -498,14 +628,14 @@ function Home() {
             <FadeIn direction="left">
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
                 <div style={{ width: 36, height: 1, background: C }} />
-                <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{contactContent.eyebrow}</span>
+                <span style={{ color: C, fontSize: 12, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{renderTextWithCursor(contactContent.eyebrow, "contact:Eyebrow", previewCursor)}</span>
               </div>
               <h2 style={{ fontSize: "clamp(1.8rem,3vw,2.6rem)", fontWeight: 900, color: DARK, lineHeight: 1.15, marginBottom: 12 }}>
-                {contactContent.titleLineOne}<br />
-                <span style={{ color: C }}>{contactContent.titleAccent}</span>
+                {renderTextWithCursor(contactContent.titleLineOne, "contact:Title line one", previewCursor)}<br />
+                <span style={{ color: C }}>{renderTextWithCursor(contactContent.titleAccent, "contact:Title accent", previewCursor)}</span>
               </h2>
               <p style={{ color: GRAY, fontSize: 14, lineHeight: 1.8, marginBottom: 28, fontWeight: 500 }}>
-                {contactContent.body}
+                {renderTextWithCursor(contactContent.body, "contact:Contact body", previewCursor)}
               </p>
               {/* Primary phone CTA */}
               <a href={BUSINESS_INFO.phoneHref} style={{ display: "flex", alignItems: "center", gap: 14, background: C, borderRadius: 8, padding: "18px 22px", textDecoration: "none", marginBottom: 28 }}>
@@ -513,26 +643,26 @@ function Home() {
                   <Phone size={18} color="#fff" />
                 </div>
                 <div>
-                  <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", margin: "0 0 2px" }}>{businessInfo.availabilityLabel}</p>
-                  <p style={{ color: "#fff", fontWeight: 800, fontSize: 20, margin: 0 }}>{businessInfo.phoneDisplay}</p>
+                  <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", margin: "0 0 2px" }}>{renderTextWithCursor(businessInfo.availabilityLabel, "business:Availability label", previewCursor)}</p>
+                  <p style={{ color: "#fff", fontWeight: 800, fontSize: 20, margin: 0 }}>{renderTextWithCursor(businessInfo.phoneDisplay, "business:Phone display", previewCursor)}</p>
                 </div>
               </a>
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                {contactMethods.map(({ icon: Icon, value, sub }) => (
+                {contactMethods.map(({ icon: Icon, value, sub }, idx) => (
                   <div key={value} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
                     <div style={{ width: 36, height: 36, borderRadius: 8, background: C + "22", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                       <Icon size={15} color={C} />
                     </div>
                     <div>
-                      <p style={{ color: DARK, fontWeight: 600, fontSize: 14, margin: "0 0 2px" }}>{value}</p>
-                      <p style={{ color: GRAY, fontSize: 13, margin: 0 }}>{sub}</p>
+                      <p style={{ color: DARK, fontWeight: 600, fontSize: 14, margin: "0 0 2px" }}>{renderTextWithCursor(value, `contactMethods[${idx}].value`, previewCursor)}</p>
+                      <p style={{ color: GRAY, fontSize: 13, margin: 0 }}>{renderTextWithCursor(sub, `contactMethods[${idx}].sub`, previewCursor)}</p>
                     </div>
                   </div>
                 ))}
               </div>
               {/* Social links */}
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 28, paddingTop: 24, borderTop: `1px solid ${BORDER}` }}>
-                <span style={{ color: GRAY, fontSize: 13, fontWeight: 600 }}>Follow us:</span>
+                <span style={{ color: GRAY, fontSize: 13, fontWeight: 600 }}>{renderTextWithCursor(contactContent.followUsLabel ?? "Follow us:", "contact:Follow us label", previewCursor)}</span>
                 <a href={socialLinks.facebook} target="_blank" rel="noopener noreferrer"
                   style={{ width: 36, height: 36, borderRadius: "50%", background: C + "15", border: `1px solid ${C}40`, display: "flex", alignItems: "center", justifyContent: "center", color: C, textDecoration: "none", transition: "background 0.2s" }}
                   onMouseEnter={e => e.currentTarget.style.background = C + "30"} onMouseLeave={e => e.currentTarget.style.background = C + "15"}>
@@ -560,42 +690,42 @@ function Home() {
                     <h3 style={{ color: DARK, fontWeight: 800, fontSize: 18, margin: "0 0 4px" }}>{contactContent.formTitle}</h3>
                     {/* Name */}
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>Full Name</label>
-                      <input type="text" placeholder="Your Name" maxLength={50} value={formData.name}
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>{renderTextWithCursor(contactContent.nameLabel ?? "Full Name", "contact:Name label", previewCursor)}</label>
+                      <input type="text" placeholder={contactContent.namePlaceholder ?? "Your Name"} maxLength={50} value={formData.name}
                         onChange={e => { setFormData({ ...formData, name: e.target.value }); setErrors(p => ({ ...p, name: "" })); }}
                         style={{ ...inp, borderColor: errors.name ? "#e05a5a" : BORDER }} />
                       {errors.name && <p style={{ color: "#e05a5a", fontSize: 12, margin: "4px 0 0" }}>{errors.name}</p>}
                     </div>
                     {/* Email */}
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>Email</label>
-                      <input type="email" placeholder="you@company.com" value={formData.email}
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>{renderTextWithCursor(contactContent.emailLabel ?? "Email", "contact:Email label", previewCursor)}</label>
+                      <input type="email" placeholder={contactContent.emailPlaceholder ?? "you@company.com"} value={formData.email}
                         onChange={e => { setFormData({ ...formData, email: e.target.value }); setErrors(p => ({ ...p, email: "" })); }}
                         style={{ ...inp, borderColor: errors.email ? "#e05a5a" : BORDER }} />
                       {errors.email && <p style={{ color: "#e05a5a", fontSize: 12, margin: "4px 0 0" }}>{errors.email}</p>}
                     </div>
                     {/* Phone */}
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>Phone</label>
-                      <input type="tel" placeholder="(713) 555-0000" value={formData.phone}
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>{renderTextWithCursor(contactContent.phoneLabel ?? "Phone", "contact:Phone label", previewCursor)}</label>
+                      <input type="tel" placeholder={contactContent.phonePlaceholder ?? "(713) 555-0000"} value={formData.phone}
                         onChange={e => setFormData({ ...formData, phone: formatPhone(e.target.value) })}
                         style={inp} />
                     </div>
                     {/* Service */}
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>Service Needed</label>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>{renderTextWithCursor(contactContent.serviceLabel ?? "Service Needed", "contact:Service label", previewCursor)}</label>
                       <select value={formData.service}
                         onChange={e => { setFormData({ ...formData, service: e.target.value }); setErrors(p => ({ ...p, service: "" })); }}
                         style={{ ...inp, borderColor: errors.service ? "#e05a5a" : BORDER }}>
-                        <option value="">Select a service...</option>
+                        <option value="">{contactContent.servicePlaceholder ?? "Select a service..."}</option>
                         {serviceOptions.map(option => (<option key={option}>{option}</option>))}
                       </select>
                       {errors.service && <p style={{ color: "#e05a5a", fontSize: 12, margin: "4px 0 0" }}>{errors.service}</p>}
                     </div>
                     {/* Project Details */}
                     <div>
-                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>Project Details</label>
-                      <textarea rows={6} placeholder="Describe your project - scope, timeline, location. (min. 20 characters)"
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 }}>{renderTextWithCursor(contactContent.messageLabel ?? "Project Details", "contact:Message label", previewCursor)}</label>
+                      <textarea rows={6} placeholder={contactContent.messagePlaceholder ?? "Describe your project - scope, timeline, location. (min. 20 characters)"}
                         value={formData.message}
                         onChange={e => { setFormData({ ...formData, message: e.target.value }); setErrors(p => ({ ...p, message: "" })); }}
                         style={{ ...inp, resize: "vertical", fontFamily: "inherit", borderColor: errors.message ? "#e05a5a" : BORDER }} />
@@ -623,16 +753,16 @@ function Home() {
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <img src={`${BASE}favicon.svg`} alt="" width="30" height="30" />
               <div>
-                <div style={{ color: "#fff", fontWeight: 800, fontSize: 14, letterSpacing: 1.5 }}>{businessInfo.brandPrimary}</div>
-                <div style={{ color: C, fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>{businessInfo.brandSecondary}</div>
+                <div style={{ color: "#fff", fontWeight: 800, fontSize: 14, letterSpacing: 1.5 }}>{renderTextWithCursor(businessInfo.brandPrimary, "business:Brand primary", previewCursor)}</div>
+                <div style={{ color: C, fontSize: 12, letterSpacing: 3, fontWeight: 700 }}>{renderTextWithCursor(businessInfo.brandSecondary, "business:Brand secondary", previewCursor)}</div>
               </div>
             </div>
             {/* Nav */}
             <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
-              {navLinks.map(l => (
+              {navLinks.map((l, i) => (
                 <a key={l} href={`#${l.toLowerCase()}`}
                   style={{ color: "#6b6560", fontSize: 16, textDecoration: "none", transition: "color 0.2s", fontWeight: 600 }}
-                  onMouseEnter={e => e.target.style.color = "#fff"} onMouseLeave={e => e.target.style.color = "#6b6560"}>{l}</a>
+                  onMouseEnter={e => e.target.style.color = "#fff"} onMouseLeave={e => e.target.style.color = "#6b6560"}>{renderTextAtIndex(l, null, "lists.navLinks")}</a>
               ))}
             </div>
             {/* Social */}
@@ -653,8 +783,8 @@ function Home() {
           </div>
           {/* Divider + bottom row */}
           <div style={{ borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 20, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <p style={{ color: "#2f2a25", fontSize: 14, margin: 0, fontWeight: 600 }}>{businessInfo.copyright}</p>
-            <p style={{ color: "#2f2a25", fontSize: 14, margin: 0, fontWeight: 600 }}>{businessInfo.footerTagline}</p>
+            <p style={{ color: "#2f2a25", fontSize: 14, margin: 0, fontWeight: 600 }}>{renderTextWithCursor(businessInfo.copyright, "business:Copyright", previewCursor)}</p>
+            <p style={{ color: "#2f2a25", fontSize: 14, margin: 0, fontWeight: 600 }}>{renderTextWithCursor(businessInfo.footerTagline, "business:Footer tagline", previewCursor)}</p>
           </div>
         </div>
       </footer>
@@ -663,6 +793,10 @@ function Home() {
         @keyframes kenBurns {
           from { transform: scale(1.08); }
           to   { transform: scale(1.0); }
+        }
+        @keyframes cursorBlink {
+          0%, 49% { opacity: 1; }
+          50%, 100% { opacity: 0; }
         }
         @media (max-width: 768px) {
           .desktop-nav   { display: none !important; }
@@ -682,45 +816,53 @@ function Home() {
 }
 
 // â”€â”€ Service card with dark badge icon (matches screenshot style) â”€â”€
-function ServiceCard({ icon: Icon, title, desc, items }) {
+function ServiceCard({ icon: Icon, title, tag, desc, items, serviceIndex, previewCursor, learnMoreLabel }) {
+  const itemCursor = getListCursorLocation(items, `services[${serviceIndex}].items`, previewCursor);
+
   return (
     <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: "32px 28px", height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column" }}>
       {/* Dark square badge with copper icon */}
       <div style={{ width: 52, height: 52, background: DARK, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 24, flexShrink: 0 }}>
         <Icon size={22} color={C} />
       </div>
-      <h3 style={{ color: DARK, fontWeight: 800, fontSize: 18, lineHeight: 1.2, marginBottom: 12 }}>{title}</h3>
-      <p style={{ color: GRAY, fontSize: 14, lineHeight: 1.75, marginBottom: 24, flex: 1 }}>{desc}</p>
+      <div style={{ color: C, fontSize: 12, fontWeight: 800, letterSpacing: 2, textTransform: "uppercase", marginBottom: 10 }}>
+        {renderTextWithCursor(tag, `services[${serviceIndex}].tag`, previewCursor)}
+      </div>
+      <h3 style={{ color: DARK, fontWeight: 800, fontSize: 18, lineHeight: 1.2, marginBottom: 12 }}>{renderTextWithCursor(title, `services[${serviceIndex}].title`, previewCursor)}</h3>
+      <p style={{ color: GRAY, fontSize: 14, lineHeight: 1.75, marginBottom: 24, flex: 1 }}>{renderTextWithCursor(desc, `services[${serviceIndex}].desc`, previewCursor)}</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 28 }}>
-        {items.map(item => (
-          <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, color: DARK, fontSize: 14 }}>
-            <div style={{ width: 5, height: 5, borderRadius: "50%", background: C, flexShrink: 0 }} />
-            {item}
-          </div>
-        ))}
+        {items.map((item, itemIndex) => {
+          const cursorHere = itemCursor?.itemIndex === itemIndex;
+          return (
+            <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, color: DARK, fontSize: 14 }}>
+              <div style={{ width: 5, height: 5, borderRadius: "50%", background: C, flexShrink: 0 }} />
+              {cursorHere ? renderTextAtIndex(item, itemCursor?.localIndex ?? 0, `services[${serviceIndex}].items`) : item}
+            </div>
+          );
+        })}
       </div>
       <a href="#contact" style={{ display: "inline-flex", alignItems: "center", gap: 6, background: DARK, color: "#fff", padding: "9px 18px", borderRadius: 6, fontSize: 13, fontWeight: 700, textDecoration: "none", alignSelf: "flex-start" }}>
-        Learn More <ArrowRight size={12} />
+        {renderTextWithCursor(learnMoreLabel ?? "Learn More", "servicesHeader:Learn more label", previewCursor)} <ArrowRight size={12} />
       </a>
     </div>
   );
 }
 
 // â”€â”€ Testimonial card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function TestimonialCard({ name, role, quote }) {
+function TestimonialCard({ name, role, quote, testimonialIndex, previewCursor }) {
   return (
     <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: "32px 28px" }}>
       <div style={{ display: "flex", gap: 3, marginBottom: 20 }}>
         {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={C} color={C} />)}
       </div>
-      <p style={{ color: DARK, fontSize: 14, lineHeight: 1.8, marginBottom: 24, fontStyle: "italic" }}>"{quote}"</p>
+      <p style={{ color: DARK, fontSize: 14, lineHeight: 1.8, marginBottom: 24, fontStyle: "italic" }}>"{renderTextWithCursor(quote, `testimonials[${testimonialIndex}].quote`, previewCursor)}"</p>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ width: 40, height: 40, borderRadius: "50%", background: C, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <span style={{ color: "#fff", fontWeight: 800, fontSize: 14 }}>{name[0]}</span>
         </div>
         <div>
-          <p style={{ color: DARK, fontWeight: 700, fontSize: 14, margin: 0 }}>{name}</p>
-          <p style={{ color: GRAY, fontSize: 13, margin: 0 }}>{role}</p>
+          <p style={{ color: DARK, fontWeight: 700, fontSize: 14, margin: 0 }}>{renderTextWithCursor(name, `testimonials[${testimonialIndex}].name`, previewCursor)}</p>
+          <p style={{ color: GRAY, fontSize: 13, margin: 0 }}>{renderTextWithCursor(role, `testimonials[${testimonialIndex}].role`, previewCursor)}</p>
         </div>
       </div>
     </div>

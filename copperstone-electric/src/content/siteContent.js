@@ -20,6 +20,26 @@ export const BUSINESS_INFO = {
   availabilityLabel: "Call Now - 24/7",
   footerTagline: "Texas - Licensed & Insured",
   copyright: "(c) 2026 Copperstone Electric LLC. All rights reserved.",
+  headerCtaLabel: "Get a Quote",
+};
+
+export const SERVICES_HEADER = {
+  eyebrow: "What We Do",
+  heading: "Our Specialized Services",
+  learnMoreLabel: "Learn More",
+};
+
+export const PROJECTS_HEADER = {
+  eyebrow: "Our Work",
+  heading: "Recent Projects",
+  subheading: "Selected commercial projects across Texas. More available upon request.",
+  ctaLabel: "Start Your Project",
+};
+
+export const TESTIMONIALS_HEADER = {
+  eyebrow: "Client Testimonials",
+  heading: "Trusted by Contractors & Property Managers",
+  ratingLabel: "5.0 - 80+ Google Reviews",
 };
 
 export const HERO_CONTENT = {
@@ -144,6 +164,17 @@ export const CONTACT_CONTENT = {
   resendLabel: "Send another",
   submitLabel: "Send My Quote Request ->",
   sendingLabel: "Sending...",
+  followUsLabel: "Follow us:",
+  nameLabel: "Full Name",
+  emailLabel: "Email",
+  phoneLabel: "Phone",
+  serviceLabel: "Service Needed",
+  messageLabel: "Project Details",
+  namePlaceholder: "Your Name",
+  emailPlaceholder: "you@company.com",
+  phonePlaceholder: "(713) 555-0000",
+  servicePlaceholder: "Select a service...",
+  messagePlaceholder: "Describe your project - scope, timeline, location. (min. 20 characters)",
 };
 
 export const SERVICE_OPTIONS = [
