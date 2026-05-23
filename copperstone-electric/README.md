@@ -15,6 +15,26 @@ Build for production:
 npm run build
 ```
 
+## Admin Auth Setup
+
+Set these environment variables before using the admin login in production:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `VITE_ADMIN_REDIRECT_TO`
+
+Use `VITE_ADMIN_REDIRECT_TO` for the full admin callback URL, for example:
+
+```bash
+VITE_ADMIN_REDIRECT_TO=https://your-site.com/#/admin
+```
+
+The admin flow now expects:
+
+- approved admin emails stored in `public.admin_users`
+- password reset emails to return to the admin route
+- a confirmation code email after the admin password is verified
+
 ## Current Content Structure
 
 Homepage content currently lives in:
