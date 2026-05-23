@@ -5,8 +5,7 @@ import SiteContentManager from "../components/SiteContentManager.jsx";
 
 function normalizeAllowlistEntry(entry) {
   const value = String(entry ?? "").trim().toLowerCase();
-  const prefix = "vite_admin_emails=";
-  return value.startsWith(prefix) ? value.slice(prefix.length).trim() : value;
+  return value.replace(/^vite_admin_emails\s*=\s*/i, "").trim();
 }
 
 const ADMIN_EMAIL_ALLOWLIST = (import.meta.env.VITE_ADMIN_EMAILS ?? "")
@@ -25,7 +24,11 @@ function isAllowedAdminEmail(email) {
 }
 
 export default function Admin() {
-  const adminRedirect = import.meta.env.VITE_ADMIN_REDIRECT_TO ?? `${typeof window !== "undefined" ? window.location.origin : ""}/#/admin`;
+  const adminRedirectFromEnv = String(import.meta.env.VITE_ADMIN_REDIRECT_TO ?? "")
+    .trim()
+    .replace(/^VITE_ADMIN_REDIRECT_TO\s*=\s*/i, "")
+    .replace(/^['\"]|['\"]$/g, "");
+  const adminRedirect = adminRedirectFromEnv || `${typeof window !== "undefined" ? window.location.origin : ""}/#/admin`;
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

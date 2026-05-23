@@ -2,8 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 
 function normalizeEnvValue(value, keyName) {
   const raw = String(value ?? "").trim().replace(/^['\"]|['\"]$/g, "");
-  const prefix = `${keyName}=`;
-  return raw.startsWith(prefix) ? raw.slice(prefix.length).trim() : raw;
+  return raw.replace(new RegExp(`^${keyName}\\s*=\\s*`, "i"), "").trim();
 }
 
 const supabaseUrl = normalizeEnvValue(import.meta.env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
