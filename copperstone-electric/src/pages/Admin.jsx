@@ -3,9 +3,15 @@ import { supabase } from "../lib/supabase";
 import ProjectManager from "../components/ProjectManager.jsx";
 import SiteContentManager from "../components/SiteContentManager.jsx";
 
+function normalizeAllowlistEntry(entry) {
+  const value = String(entry ?? "").trim().toLowerCase();
+  const prefix = "vite_admin_emails=";
+  return value.startsWith(prefix) ? value.slice(prefix.length).trim() : value;
+}
+
 const ADMIN_EMAIL_ALLOWLIST = (import.meta.env.VITE_ADMIN_EMAILS ?? "")
   .split(",")
-  .map((entry) => entry.trim().toLowerCase())
+  .map((entry) => normalizeAllowlistEntry(entry))
   .filter(Boolean);
 
 function normalizeEmail(email) {
