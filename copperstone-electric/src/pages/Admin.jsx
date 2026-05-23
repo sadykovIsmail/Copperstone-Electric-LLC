@@ -19,6 +19,7 @@ function isAllowedAdminEmail(email) {
 }
 
 export default function Admin() {
+  const adminRedirect = import.meta.env.VITE_ADMIN_REDIRECT_TO ?? `${typeof window !== "undefined" ? window.location.origin : ""}/#/admin`;
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -139,7 +140,7 @@ export default function Admin() {
 
     setLoading(true);
     setAuthMessage("");
-    const redirectTo = `${window.location.origin}/#/admin`;
+    const redirectTo = adminRedirect;
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
 
     if (error) {
@@ -163,7 +164,7 @@ export default function Admin() {
       type: "signup",
       email: email.trim(),
       options: {
-        emailRedirectTo: `${window.location.origin}/#/admin`,
+        emailRedirectTo: adminRedirect,
       },
     });
 
