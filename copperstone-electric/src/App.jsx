@@ -171,6 +171,9 @@ function Stars({ size = 16 }) {
   return <div className="cs-stars">{[0, 1, 2, 3, 4].map((i) => <Star key={i} size={size} fill="currentColor" strokeWidth={0} />)}</div>;
 }
 
+// shortcut: the old developer seeded these fake projects into Supabase; drop this once they are unpublished in /admin.
+const PLACEHOLDER_PROJECTS = ["Commercial Panel Upgrade", "Tenant Build-Out Wiring", "Full Facility Rewire"];
+
 const EMPTY_FORM = { jobType: JOB_TYPES[0], name: "", phone: "", email: "", zip: "", service: "", message: "", contactBy: "Call" };
 
 function Home() {
@@ -191,7 +194,7 @@ function Home() {
   useEffect(() => {
     let ignore = false;
     fetchFeaturedProjects()
-      .then((remote) => { if (!ignore && remote.length > 0) setProjects(remote); })
+      .then((remote) => { if (!ignore) setProjects(remote.filter((p) => !PLACEHOLDER_PROJECTS.includes(p.title))); })
       .catch((error) => console.error("Failed to load projects from Supabase.", error));
     return () => { ignore = true; };
   }, []);
