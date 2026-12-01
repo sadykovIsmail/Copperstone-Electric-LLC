@@ -2,6 +2,7 @@ import {
   ABOUT_CONTENT,
   BENEFITS,
   BUSINESS_INFO,
+  CONTENT_VERSION,
   CONTACT_CONTENT,
   CONTACT_METHODS,
   HERO_CONTENT,
@@ -20,6 +21,7 @@ export const SITE_CONTENT_PAGE_ID = "homepage";
 
 export function createDefaultSiteContent() {
   return {
+    contentVersion: CONTENT_VERSION,
     navLinks: [...NAV_LINKS],
     socialLinks: { ...SOCIAL_LINKS },
     businessInfo: { ...BUSINESS_INFO },
@@ -40,6 +42,8 @@ export function createDefaultSiteContent() {
 
 export function normalizeSiteContent(defaultContent, storedContent) {
   if (!storedContent || typeof storedContent !== "object") return defaultContent;
+  // Copy published before the redesign carries unverified claims; start from the new defaults.
+  if (storedContent.contentVersion !== defaultContent.contentVersion) return defaultContent;
 
   const normalizeIconList = (defaultList, storedList) => {
     if (!Array.isArray(storedList)) return defaultList;

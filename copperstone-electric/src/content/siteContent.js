@@ -1,152 +1,168 @@
-﻿import { Building2, Home, Mail, MapPin, Shield } from "lucide-react";
+﻿import { Mail, MapPin } from "lucide-react";
 
-export const NAV_LINKS = ["Services", "Projects", "About", "Testimonials", "Contact"];
+// Bump when the default copy changes in a way old published copy must not override.
+export const CONTENT_VERSION = 2;
+
+export const NAV_LINKS = ["Services", "Reviews", "About", "Contact"];
 
 export const SOCIAL_LINKS = {
   facebook: "https://www.facebook.com/share/1AefHaHG1Y/",
-  instagram: "https://www.instagram.com/copperstone.electric?igsh=anc3ZWJvb2pqeDdn&utm_source=qr",
+  instagram: "https://www.instagram.com/copperstone.electric/",
+  linkedin: "",
+  youtube: "https://www.youtube.com/@copperstoneelectric",
 };
 
 export const BUSINESS_INFO = {
   companyName: "Copperstone Electric LLC",
   brandPrimary: "COPPERSTONE",
-  brandSecondary: "ELECTRIC LLC",
-  phoneDisplay: "(415) 952-0294",
-  phoneHref: "tel:+14159520294",
+  brandSecondary: "ELECTRIC",
+  // Number from the Google Business Profile (1 Dec 2026). Confirm with Zafar before launch.
+  phoneDisplay: "(628) 777-4883",
+  phoneHref: "tel:+16287774883",
+  smsHref: "sms:+16287774883",
+  whatsappHref: "https://wa.me/16287774883",
   email: "info@copperstoneelectric.com",
-  serviceArea: "Greater Houston & Texas",
-  serviceAreaSubtext: "Commercial work statewide",
-  responseTime: "2-hour response time",
-  availabilityLabel: "Call Now - 24/7",
-  footerTagline: "Texas - Licensed & Insured",
-  copyright: "(c) 2026 Copperstone Electric LLC. All rights reserved.",
-  headerCtaLabel: "Get a Quote",
-};
-
-export const SERVICES_HEADER = {
-  eyebrow: "What We Do",
-  heading: "Our Specialized Services",
-  learnMoreLabel: "Learn More",
-};
-
-export const PROJECTS_HEADER = {
-  eyebrow: "Our Work",
-  heading: "Recent Projects",
-  subheading: "Selected commercial projects across Texas. More available upon request.",
-  ctaLabel: "Start Your Project",
-};
-
-export const TESTIMONIALS_HEADER = {
-  eyebrow: "Client Testimonials",
-  heading: "Trusted by Contractors & Property Managers",
-  ratingLabel: "5.0 - 80+ Google Reviews",
+  licenseNumber: "",
+  hours: "Mon to Fri, 8 AM to 5 PM",
+  googleReviewsUrl: "https://maps.app.goo.gl/x9PHG3vyja81RwLg9",
+  serviceArea: "Greater Houston",
+  serviceAreaSubtext: "Based in Sugar Land, TX",
+  responseTime: "We reply within 1 business day",
+  availabilityLabel: "Call or text",
+  footerTagline: "Licensed Texas electrical contractor. Fully insured.",
+  copyright: "© 2026 Copperstone Electric LLC",
+  headerCtaLabel: "Get a quote",
 };
 
 export const HERO_CONTENT = {
-  eyebrow: "Licensed Electrical Contractor - Texas",
-  titleLineOne: "Powering Commercial",
-  titleAccent: "Projects Across Texas",
-  body: "Texas-licensed. Fully insured. Built for commercial projects from ground-up construction to complex upgrades.",
-  primaryCta: "Request a Quote",
-  secondaryCta: BUSINESS_INFO.phoneDisplay,
+  eyebrow: "Greater Houston · Commercial & residential",
+  titleLineOne: "Electrical work done right,",
+  titleAccent: "on time and to code.",
+  body: "Lighting, panels, repairs and new circuits for businesses and homes. You deal with Zafar, the licensed electrician who owns the company, from the first call to the final check.",
+  primaryCta: "Get a free quote",
+  secondaryCta: "Call now",
 };
 
 export const BENEFITS = [
-  { title: "State Licensed & Fully Insured", desc: "Credentialed, covered, and accountable on every project." },
-  { title: "Commercial Project Focused", desc: "Built for commercial scopes, coordination, and execution." },
-  { title: "On-Time, Code-Compliant Work", desc: "Schedule-driven delivery with NEC-compliant installation." },
-  { title: "Pass Inspections the First Time", desc: "Clean documentation and quality standards that hold up." },
+  { title: "Licensed in Texas", desc: "Texas electrical contractor, fully insured." },
+  { title: "5.0 on Google", desc: "Every review so far is five stars." },
+  { title: "Owner on every job", desc: "Zafar diagnoses and signs off the work himself." },
+  { title: "Clean, tested, done", desc: "We test everything and leave the site clean." },
 ];
+
+export const SERVICES_HEADER = {
+  eyebrow: "Services",
+  heading: "What I can do for you",
+  learnMoreLabel: "Ask about this",
+};
 
 export const SERVICES = [
   {
-    icon: Building2,
-    title: "Commercial Electrical",
-    tag: "Primary Focus",
-    desc: "Full-service commercial electrical contractor. New construction, tenant build-outs, service upgrades, lighting systems, and emergency power solutions.",
-    items: ["New Construction Wiring", "Panel & Service Upgrades", "Tenant Build-Outs", "Lighting Systems", "Emergency Power & Generators"],
+    title: "Commercial lighting",
+    tag: "Offices · retail · warehouses",
+    image: "img/svc-commercial-lighting.jpg",
+    desc: "LED upgrades, fixture replacement and repairs for offices, shops and warehouses, done around your opening hours.",
+    items: ["LED retrofits", "Ballast and driver replacement", "Fixture repair"],
   },
   {
-    icon: Home,
-    title: "Large-Scale Residential",
-    tag: "High-Value Homes",
-    desc: "High-demand residential electrical projects including full rewires, panel replacements, and EV charging infrastructure.",
-    items: ["Full Home Rewiring", "Panel Replacements (200A+)", "EV Charger Installation", "Whole-Home Surge Protection"],
+    title: "Exit and emergency lights",
+    tag: "Schools · offices · public buildings",
+    image: "img/svc-exit-emergency.jpg",
+    desc: "Install, test and replace exit signs and emergency lights so they work when the power goes out.",
+    items: ["Exit sign install", "Battery and lamp checks", "Emergency light testing"],
   },
   {
-    icon: Shield,
-    title: "Safety & Maintenance",
-    tag: "Ongoing Service",
-    desc: "Preventive maintenance, inspections, and troubleshooting to keep your facility safe, compliant, and operating without downtime.",
-    items: ["Scheduled Inspections", "Code Compliance Audits", "System Testing", "Emergency Response"],
+    title: "Parking lot and pole lights",
+    tag: "Lots · yards · exteriors",
+    image: "img/svc-pole-lights.jpg",
+    desc: "Repair and replace pole lights, wall packs and exterior lighting, with our own lift.",
+    items: ["Pole light repair", "Wall packs", "Photocells and timers"],
+  },
+  {
+    title: "Panels and breakers",
+    tag: "Homes · businesses",
+    image: "img/svc-panels.jpg",
+    desc: "Breaker replacement, panel repairs and upgrades when your panel can't keep up.",
+    items: ["Breaker replacement", "Panel repair", "Panel upgrades"],
+  },
+  {
+    title: "Outlets and new circuits",
+    tag: "Homes · offices · computer rooms",
+    image: "img/svc-outlets.jpg",
+    desc: "New outlets and dedicated circuits for computers, appliances and equipment.",
+    items: ["New outlets", "Dedicated circuits", "Switch and outlet replacement"],
+  },
+  {
+    title: "Troubleshooting and repair",
+    tag: "Something stopped working",
+    image: "img/svc-troubleshooting.jpg",
+    desc: "Lights out, breaker tripping, dead outlets. We find the cause and fix it properly.",
+    items: ["Full system diagnostic", "Tripping breakers", "Dead switches and outlets"],
   },
 ];
 
-export const PROJECTS = [
-  {
-    slug: "commercial-panel-upgrade",
-    title: "Commercial Panel Upgrade",
-    projectType: "Industrial",
-    location: "Houston, TX",
-    summary: "Service upgrade and distribution work for a commercial facility expansion.",
-    imagePath: "tools.jpg",
-    imageAlt: "Electrician working on a commercial panel upgrade",
-    isFeatured: true,
-    sortOrder: 1,
-  },
-  {
-    slug: "tenant-build-out-wiring",
-    title: "Tenant Build-Out Wiring",
-    projectType: "Retail",
-    location: "Dallas, TX",
-    summary: "New wiring, lighting, and finish-out support for a retail tenant space.",
-    imagePath: "feature.jpg",
-    imageAlt: "Retail electrical build-out with finished lighting and wiring",
-    isFeatured: true,
-    sortOrder: 2,
-  },
-  {
-    slug: "full-facility-rewire",
-    title: "Full Facility Rewire",
-    projectType: "Commercial",
-    location: "Austin, TX",
-    summary: "Full-system rewire for an occupied commercial property with phased execution.",
-    imagePath: "tools.jpg",
-    imageAlt: "Commercial electrical tools staged for a full facility rewire",
-    isFeatured: true,
-    sortOrder: 3,
-  },
-];
+// Placeholder projects removed. Real projects come from the admin panel (Supabase).
+export const PROJECTS = [];
 
-export const PROJECTS_NOTE = "Add your own project photos any time to replace these placeholders and showcase recent commercial work.";
-
-export const ABOUT_CONTENT = {
-  eyebrow: "About Us",
-  titleLineOne: "Built for Commercial",
-  titleAccent: "Electrical Work.",
-  body: "Copperstone Electric LLC is a Texas-licensed electrical contractor focused on commercial projects. We work with general contractors, developers, and property managers who need reliable execution on schedule, on budget, and up to code. If a project requires precision, coordination, and accountability, we deliver.",
-  emphasis: "Copperstone Electric LLC delivers professional commercial electrical work across Texas built to code, built to last.",
-  bullets: ["TECL Licensed", "NEC Compliant", "Commercial-Focused", "Fully Insured", "Houston-Based", "24/7 Availability"],
-  cta: "Start a Project",
+export const PROJECTS_HEADER = {
+  eyebrow: "Projects",
+  heading: "Recent projects",
+  subheading: "Real jobs from the last few months.",
+  ctaLabel: "Start your project",
 };
 
+export const PROJECTS_NOTE = "";
+
+// Real job reels (compressed copies of the social posts). Need Zafar's OK per clip.
+export const VIDEOS = [
+  { src: "video/jobfile01.mp4", poster: "video/jobfile01.jpg", title: "The parts for these lights aren't made anymore", tag: "Lighting repair" },
+  { src: "video/fixed01.mp4", poster: "video/fixed01.jpg", title: "Fixed, tested and cleaned up", tag: "Emergency lighting" },
+  { src: "video/part01.mp4", poster: "video/part01.jpg", title: "The broken part I found and changed", tag: "Lighting repair" },
+  { src: "video/start01.mp4", poster: "video/start01.jpg", title: "I started Copperstone from my garage", tag: "Meet Zafar" },
+];
+
+export const ABOUT_CONTENT = {
+  eyebrow: "About",
+  titleLineOne: "I'm Zafar.",
+  titleAccent: "I run Copperstone Electric.",
+  body: "I started Copperstone from my garage and grew it one job at a time across Greater Houston. When you call, you get me. I come out, find the real problem, explain it in plain words and give you a written price before any work starts.",
+  emphasis: "No surprise charges, no half-finished jobs, no mess left behind.",
+  bullets: ["Licensed in Texas", "Fully insured", "Commercial & residential", "Own lift for exterior work", "Written quotes", "Based in Sugar Land"],
+  cta: "Talk to Zafar",
+};
+
+export const TESTIMONIALS_HEADER = {
+  eyebrow: "Reviews",
+  heading: "What customers say, and the work behind it",
+  ratingLabel: "5.0 on Google · 5 reviews",
+};
+
+// Real Google reviews, copied 1 Dec 2026. Keep wording as written; trim only.
 export const TESTIMONIALS = [
   {
-    name: "Marcus T.",
-    role: "Property Manager",
-    quote: "Copperstone did a full panel upgrade and tenant build-out for our commercial property. Professional crew, on schedule, zero issues at inspection. Will use again.",
+    name: "Islam S.",
+    role: "Breaker troubleshooting and replacement",
+    quote: "Mr. Zafar quickly diagnosed the issue with my breaker and replaced it professionally. He was knowledgeable, efficient, and made sure everything was working properly. Highly recommend his services to anyone looking for a reliable electrician!",
   },
   {
-    name: "Jennifer R.",
-    role: "General Contractor",
-    quote: "I've worked with a lot of electrical subs. These guys show up, do clean work, and communicate clearly. That's rare. First call for commercial projects.",
+    name: "Nursultan",
+    role: "New outlets for a business",
+    quote: "Copperstone Electric did a good job at our computer club. We needed more outlets for our computer setups, and we're happy with how everything turned out. Thanks for the help!",
   },
   {
-    name: "David K.",
-    role: "Homeowner",
-    quote: "Had a full rewire done on our 1960s home. The team was organized, respectful of the space, and the work passed inspection first time. Highly recommend.",
+    name: "Shokhan B.",
+    role: "Patio lights and system diagnostic",
+    quote: "They fixed the broken switch controlling the patio lights and cameras, and also did a full system diagnostic to identify what else needed attention. Professional, knowledgeable, and easy to work with. Highly recommend!",
   },
 ];
+
+export const STEPS = [
+  { title: "Tell us the job", desc: "Call, text, WhatsApp or send the form. Photos help." },
+  { title: "Visit and written quote", desc: "Zafar looks at it and gives you a clear price before work starts." },
+  { title: "Done, tested, cleaned up", desc: "We finish the work, test it and leave the site clean." },
+];
+
+export const SERVICE_AREAS = ["Houston", "Sugar Land", "Missouri City", "Stafford", "Richmond", "Rosenberg", "Katy", "Pearland", "Bellaire", "Cypress", "Spring", "The Woodlands"];
 
 export const CONTACT_METHODS = [
   { icon: Mail, value: BUSINESS_INFO.email, sub: BUSINESS_INFO.responseTime },
@@ -154,37 +170,37 @@ export const CONTACT_METHODS = [
 ];
 
 export const CONTACT_CONTENT = {
-  eyebrow: "Get in Touch",
-  titleLineOne: "Request a Quote",
-  titleAccent: "for Your Project.",
-  body: "Tell us about your project scope, timeline, and location. We respond quickly with clear next steps.",
-  formTitle: "Request a Quote",
-  successTitle: "Message Received.",
-  successBody: "We'll be in touch within 2 business hours.",
-  resendLabel: "Send another",
-  submitLabel: "Send My Quote Request ->",
+  eyebrow: "Contact",
+  titleLineOne: "Get a free quote.",
+  titleAccent: "Pick whatever is easiest.",
+  body: "Call, text or WhatsApp for anything urgent. For a quote, send the form and Zafar gets back to you.",
+  formTitle: "Request a quote",
+  successTitle: "Request received.",
+  successBody: "Thanks. Zafar will contact you within 1 business day.",
+  resendLabel: "Send another request",
+  submitLabel: "Send my request",
   sendingLabel: "Sending...",
-  followUsLabel: "Follow us:",
-  nameLabel: "Full Name",
+  followUsLabel: "Follow the work",
+  nameLabel: "Name",
   emailLabel: "Email",
   phoneLabel: "Phone",
-  serviceLabel: "Service Needed",
-  messageLabel: "Project Details",
-  namePlaceholder: "Your Name",
-  emailPlaceholder: "you@company.com",
+  serviceLabel: "What do you need?",
+  messageLabel: "Tell us about the job",
+  namePlaceholder: "Your name",
+  emailPlaceholder: "you@example.com (optional)",
   phonePlaceholder: "(713) 555-0000",
   servicePlaceholder: "Select a service...",
-  messagePlaceholder: "Describe your project - scope, timeline, location. (min. 20 characters)",
+  messagePlaceholder: "What's going on, and where? (optional)",
 };
 
+export const JOB_TYPES = ["Commercial project", "Home electrical", "Something stopped working"];
+
 export const SERVICE_OPTIONS = [
-  "Commercial New Construction",
-  "Panel / Service Upgrade",
-  "Tenant Build-Out",
-  "Lighting System",
-  "Generator / Emergency Power",
-  "Preventive Maintenance",
-  "Full Home Rewire",
-  "EV Charger Installation",
+  "Commercial lighting",
+  "Exit and emergency lights",
+  "Parking lot and pole lights",
+  "Panels and breakers",
+  "Outlets and new circuits",
+  "Troubleshooting and repair",
   "Other",
 ];

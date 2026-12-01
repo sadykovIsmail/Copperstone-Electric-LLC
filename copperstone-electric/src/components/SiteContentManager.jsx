@@ -1052,6 +1052,8 @@ export default function SiteContentManager() {
             <div style={{ display: "grid", gridTemplateColumns: gridCols("1fr 1fr"), gap: 12 }}>
               <input value={draft.socialLinks.facebook} onChange={(e) => updateSection(setDraft, "socialLinks", "facebook", e.target.value)} style={fieldStyle} placeholder="Facebook URL" />
               <input value={draft.socialLinks.instagram} onChange={(e) => updateSection(setDraft, "socialLinks", "instagram", e.target.value)} style={fieldStyle} placeholder="Instagram URL" />
+              <input value={draft.socialLinks.linkedin ?? ""} onChange={(e) => updateSection(setDraft, "socialLinks", "linkedin", e.target.value)} style={fieldStyle} placeholder="LinkedIn URL" />
+              <input value={draft.socialLinks.youtube ?? ""} onChange={(e) => updateSection(setDraft, "socialLinks", "youtube", e.target.value)} style={fieldStyle} placeholder="YouTube URL" />
             </div>
             <div>
               <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: GRAY, marginBottom: 6, textTransform: "uppercase", letterSpacing: 1.5 }}>Service options, one per line</label>
